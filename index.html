@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>CamperDiscover</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css?v=13">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="logo-header.svg" alt="CamperDiscover" height="44">
+  </div>
+  <div class="acct" id="acct"></div>
+</header>
+
+<main class="app">
+  <div class="mapwrap">
+    <div id="map" aria-label="Mapa"></div>
+    <button type="button" class="maptoggle" id="mapToggle" aria-expanded="true">Amaga el mapa</button>
+    <div class="mapbar" id="mapbar" hidden>
+      <span id="mapbarTxt">Edició: arrossega la ruta des de qualsevol punt o mou els punts de pas. Toca un punt per treure'l, o toca el mapa perquè la ruta hi passi.</span>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <nav class="tabs" role="tablist">
+      <button type="button" data-tab="plan" class="on" role="tab">Planifica</button>
+      <button type="button" data-tab="spots" role="tab">Spots</button>
+      <button type="button" data-tab="saved" role="tab">Desades</button>
+      <button type="button" data-tab="trips" role="tab">Viatges</button>
+      <button type="button" data-tab="hist" role="tab">Historial</button>
+    </nav>
+
+    <section id="tab-plan">
+      <form id="f" autocomplete="off">
+        <fieldset>
+          <legend>Vehicle</legend>
+          <div class="seg veh" id="vehSeg">
+            <label><input type="radio" name="veh" value="ac" checked><span><img src="img/autocaravana.svg" alt="">Autocaravana</span></label>
+            <label><input type="radio" name="veh" value="gc"><span><img src="img/gran-camper.svg" alt="">Gran camper</span></label>
+            <label><input type="radio" name="veh" value="sc"><span><img src="img/small-camper.svg" alt="">Small camper</span></label>
+          </div>
+          <details class="dims" id="dimsBox">
+            <summary>Mides: <span id="dimsTxt"></span></summary>
+            <p class="muted small">Les rutes eviten els carrers i ponts amb límit d'alçada o amplada (i de pes, si passes de 3,5 t), i els spots t'avisen si no hi cabs. Posa-hi les mides reals del teu vehicle, amb tot el que porti a sobre.</p>
+            <div class="row4">
+              <label>Alçada (m)<input type="number" id="dimH" min="1.5" max="4.5" step="0.05" inputmode="decimal"></label>
+              <label>Llargada (m)<input type="number" id="dimL" min="3" max="14" step="0.1" inputmode="decimal"></label>
+              <label>Amplada (m)<input type="number" id="dimW" min="1.5" max="2.6" step="0.05" inputmode="decimal"></label>
+              <label>Pes (t)<input type="number" id="dimT" min="1" max="12" step="0.1" inputmode="decimal"></label>
+            </div>
+            <button type="button" class="link" id="dimsReset">Torna a les mides per defecte</button>
+          </details>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sortida</legend>
+          <div class="search">
+            <input id="startQ" type="search" placeholder="Poble, adreça o lloc" aria-label="Cerca la sortida">
+            <button type="button" class="ghost" id="startGPS">Ubicació actual</button>
+          </div>
+          <div class="results" id="startRes"></div>
+          <div class="chosen" id="startSel">Tria la sortida: cerca-la, fes servir la ubicació actual o toca el mapa.</div>
+          <div class="favs" id="favs"></div>
+          <button type="button" class="link" id="favSave" hidden>Desa la sortida com a favorita</button>
+          <div class="dest">
+            <span class="lbl">Destí <span class="muted">(opcional: sense destí, la ruta torna a la sortida)</span></span>
+            <div class="search"><input id="endQ" type="search" placeholder="Poble, adreça o lloc de destí" aria-label="Cerca el destí"></div>
+            <div class="results" id="endRes"></div>
+            <div class="chosen" id="endSel">Sense destí: ruta circular.</div>
+            <button type="button" class="link" id="endClear" hidden>Treu el destí</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="row2">
+          <label>Dia i hora de sortida<input type="datetime-local" id="when"></label>
+          <label>Autonomia ara (km)<input type="number" id="fuel" min="0" max="900" step="5" inputmode="numeric"></label>
+          <label>Carburant<select id="fuelType"><option value="diesel">Dièsel</option><option value="95">Gasolina 95</option><option value="98">Gasolina 98</option></select></label>
+        </fieldset>
+        <div class="wk" id="wkNote" hidden>
+          <p id="wkTxt"></p>
+          <label class="check"><input type="checkbox" id="wkIgnore"> No les evitis aquest cop</label>
+        </div>
+
+        <fieldset>
+          <legend>Tipus de ruta</legend>
+          <div class="seg">
+            <label><input type="radio" name="type" value="circ" checked><span>Circular</span></label>
+            <label><input type="radio" name="type" value="lin"><span>Lineal</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset id="hoursBox">
+          <legend>Durada <output id="hoursOut">2 h 00 min</output></legend>
+          <input type="range" id="hours" min="0.5" max="10" step="0.25" value="2">
+        </fieldset>
+
+        <fieldset>
+          <legend>Tipus de via</legend>
+          <div class="seg">
+            <label><input type="radio" name="roads" value="fast"><span>Vies ràpides<small>autopistes i autovies</small></span></label>
+            <label><input type="radio" name="roads" value="sec" checked><span>Vies secundàries<small>carreteres comarcals</small></span></label>
+          </div>
+          <label class="check"><input type="checkbox" id="tolls" checked> Evitar peatges</label>
+        </fieldset>
+
+        <fieldset id="apprBox">
+          <legend>Allunyar-se abans de començar la volta <output id="apprOut">0 km</output></legend>
+          <input type="range" id="appr" min="0" max="200" step="5" value="0">
+          <label class="inline">Direcció
+            <select id="dir">
+              <option value="">Qualsevol</option><option value="0">Nord</option><option value="45">Nord-est</option>
+              <option value="90">Est</option><option value="135">Sud-est</option><option value="180">Sud</option>
+              <option value="225">Sud-oest</option><option value="270">Oest</option><option value="315">Nord-oest</option>
+            </select>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Punts de pas (opcional)</legend>
+          <div class="search"><input id="wpQ" type="search" placeholder="Afegeix un poble o lloc" aria-label="Cerca un punt de pas"></div>
+          <div class="results" id="wpRes"></div>
+          <ol class="wps" id="wpList"></ol>
+        </fieldset>
+
+        <fieldset>
+          <legend>Dinar (opcional)</legend>
+          <label class="check"><input type="checkbox" id="lunchOn"> Vull parar a dinar</label>
+          <div class="row2" id="lunchBox" hidden>
+            <label>Cap a les<input type="time" id="lunchAt" value="14:00" step="900"></label>
+            <label>Durada de la parada<select id="lunchMin"><option value="45">45 min</option><option value="60">1 h</option>
+              <option value="75" selected>1 h 15 min</option><option value="90">1 h 30 min</option><option value="120">2 h</option></select></label>
+          </div>
+          <label id="lunchPlaceBox" hidden>On
+            <select id="lunchPlace"><option value="">On em toqui (suggeriments per on passi)</option></select></label>
+          <p class="muted" id="lunchNote" hidden>Quan triïs la ruta, et suggerirem pobles amb restaurants per on passaràs a aquella hora, o podràs buscar un lloc concret.</p>
+        </fieldset>
+        <details class="more">
+          <summary>Més opcions</summary>
+          <label>Punts per etapa a Google Maps
+            <select id="maxWp"><option value="9">9 (app de Google Maps)</option><option value="3">3 (navegador del mòbil)</option></select></label>
+          <label class="check"><input type="checkbox" id="trafficOn"> Mostra el trànsit (TomTom)</label>
+          <div id="ttBox" hidden>
+            <label>Clau de TomTom<input id="ttKey" autocomplete="off" spellcheck="false" placeholder="Enganxa-hi la clau"></label>
+            <p class="muted small">És gratuïta: com aconseguir-la, al README (Part 8). Es desa al teu compte.</p>
+          </div>
+          <label>Densitat de punts de pas
+            <select id="density"><option value="normal" selected>Normal (cada ~6 km, segueix millor la ruta)</option>
+              <option value="baixa">Baixa (cada ~10 km)</option><option value="mbaixa">Molt baixa (cada ~15 km, menys etapes)</option></select></label>
+        </details>
+
+        <button type="submit" class="primary" id="go">Proposa 3 rutes</button>
+        <p class="muted" id="linNote" hidden>Amb destí, l'app et proposa tres rutes: la directa i dues de més llargues per carreteres comarcals.</p>
+      </form>
+
+      <div class="status" id="status" hidden role="status">
+        <span class="spin" aria-hidden="true"></span><span id="statusTxt">Calculant…</span>
+        <button type="button" class="ghost" id="cancel">Atura</button>
+      </div>
+      <div class="err" id="err" hidden></div>
+
+      <div id="alts"></div>
+      <div id="detail"></div>
+    </section>
+
+    <section id="tab-spots" hidden>
+      <form id="spF" autocomplete="off">
+        <fieldset>
+          <legend>Què vols fer o trobar</legend>
+          <div class="chips" id="spCats"></div>
+        </fieldset>
+        <fieldset>
+          <legend>On busco</legend>
+          <div class="seg">
+            <label><input type="radio" name="spMode" value="route" checked><span>Al llarg de la ruta<small id="spRouteTxt">Tria abans una ruta</small></span></label>
+            <label><input type="radio" name="spMode" value="near"><span>A prop d'un lloc<small>i et porto fins allà</small></span></label>
+          </div>
+          <div id="spRouteBox">
+            <label>Distància màxima de la ruta <output id="spCorrOut">5 km</output><input type="range" id="spCorr" min="1" max="25" step="1" value="5"></label>
+          </div>
+          <div id="spNearBox" hidden>
+            <div class="search">
+              <input id="spQ" type="search" placeholder="Poble, zona o muntanya" aria-label="Cerca el lloc on buscar">
+              <button type="button" class="ghost" id="spGPS">Ubicació actual</button>
+            </div>
+            <div class="results" id="spRes"></div>
+            <div class="chosen" id="spSel">Cerca un lloc, fes servir la ubicació actual o el centre del mapa.</div>
+            <button type="button" class="link" id="spCenter">Fes servir el centre del mapa</button>
+            <label>Radi <output id="spRadOut">15 km</output><input type="range" id="spRad" min="2" max="200" step="1" value="15"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Filtres</legend>
+          <label>Data per comprovar horaris i temporada<input type="date" id="spDate"></label>
+          <label class="check"><input type="checkbox" id="spFit"> Amaga els llocs on el vehicle no hi cap o que estan tancats aquell dia</label>
+        </fieldset>
+        <button type="submit" class="primary" id="spGo">Cerca spots</button>
+      </form>
+      <div class="status" id="spStatus" hidden role="status"><span class="spin" aria-hidden="true"></span><span id="spStatusTxt">Cercant…</span></div>
+      <div class="err" id="spErr" hidden></div>
+      <p class="muted small" id="spSum"></p>
+      <div class="spext" id="spExt" hidden></div>
+      <ul class="spots" id="spList"></ul>
+      <p class="muted small">Dades d'OpenStreetMap (© col·laboradors d'OpenStreetMap, ODbL). Les restriccions només hi surten si algú les ha introduït: comprova sempre la senyalització. park4night, Wikiloc i theCrag no ofereixen les seves dades per a altres apps: des de cada lloc, o des dels enllaços de sobre la llista, en pots obrir la zona a la seva web.</p>
+    </section>
+    <section id="tab-saved" hidden>
+      <div class="savedHead">
+        <p id="syncTxt" class="muted"></p>
+        <div class="btnrow">
+          <button type="button" class="ghost" id="exportBtn">Exporta l'historial</button>
+          <label class="ghost filebtn">Importa<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        </div>
+      </div>
+      <ul class="saved" id="savedList"></ul>
+
+      <h2 class="hh">Restaurants preferits</h2>
+      <p class="muted">Quan vulguis parar a dinar, els que quedin a prop de la ruta sortiran primer. També en pots triar un a Planifica perquè la ruta hi passi.</p>
+      <ul class="trams" id="restList"></ul>
+      <div class="wkadd">
+        <span class="lbl">Afegeix un restaurant</span>
+        <div class="search"><input id="restQ" type="search" placeholder="Nom del restaurant i poble" aria-label="Cerca un restaurant"></div>
+        <div class="results" id="restRes"></div>
+      </div>
+    </section>
+
+    <section id="tab-trips" hidden>
+      <div id="tripListBox">
+        <p class="muted">Viatges de diversos dies: tu dius on dorms cada nit i quantes hores vols conduir cada dia, i l'app fa la ruta de cada dia.</p>
+        <button type="button" class="primary" id="tripNew">Nou viatge</button>
+        <ul class="saved" id="tripList"></ul>
+      </div>
+      <div id="tripEdit" hidden>
+        <button type="button" class="link" id="tripBack">← Tots els viatges</button>
+        <label class="blk">Nom del viatge<input id="tName" placeholder="Per exemple, Pirineu francès"></label>
+        <fieldset>
+          <legend>Vehicle</legend>
+          <div class="seg veh">
+            <label><input type="radio" name="tveh" value="ac" checked><span><img src="img/autocaravana.svg" alt="">Autocaravana</span></label>
+            <label><input type="radio" name="tveh" value="gc"><span><img src="img/gran-camper.svg" alt="">Gran camper</span></label>
+            <label><input type="radio" name="tveh" value="sc"><span><img src="img/small-camper.svg" alt="">Small camper</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Sortida i tornada</legend>
+          <div class="search"><input id="tStartQ" type="search" placeholder="Poble, adreça o lloc" aria-label="Cerca la sortida del viatge"></div>
+          <div class="results" id="tStartRes"></div>
+          <div class="chosen" id="tStartSel"></div>
+          <div class="favs" id="tFavs"></div>
+        </fieldset>
+        <fieldset class="row2">
+          <label>Primer dia<input type="date" id="tDate"></label>
+          <label>Hora de sortida<input type="time" id="tTime" value="09:00" step="900"></label>
+        </fieldset>
+        <h2 class="hh">Dies</h2>
+        <ol class="tdays" id="tDays"></ol>
+        <button type="button" class="ghost wide" id="tAddDay">Afegeix un dia</button>
+        <button type="button" class="primary" id="tGen">Genera les rutes</button>
+        <div class="status" id="tStatus" hidden role="status">
+          <span class="spin" aria-hidden="true"></span><span id="tStatusTxt">Calculant…</span>
+          <button type="button" class="ghost" id="tCancel">Atura</button>
+        </div>
+        <div class="err" id="tErr" hidden></div>
+        <p class="hstats" id="tTotal"></p>
+        <div class="btnrow">
+          <button type="button" class="savebtn" id="tSave">Desa el viatge</button>
+          <button type="button" class="ghost" id="tDel">Esborra el viatge</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-hist" hidden>
+      <p class="hstats" id="hStats"></p>
+      <div class="filters">
+        <label>Vegades<select id="fFreq"><option value="0">Totes</option><option value="1">Amb sortides registrades</option><option value="2">2 o més</option><option value="3">3 o més</option><option value="5">5 o més</option></select></label>
+        <label>Valoració<select id="fStars"><option value="0">Totes</option><option value="3">3★ o més</option><option value="4">4★ o més</option><option value="5">5★</option><option value="-2">1-2★ (a evitar)</option><option value="-1">Sense valorar</option></select></label>
+        <label>Vehicle<select id="fVeh"><option value="">Tots</option><option value="ac">Autocaravana</option><option value="gc">Gran camper</option><option value="sc">Small camper</option></select></label>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:#0b7a4b"></i>5★</span><span><i style="background:#5bb35b"></i>4★</span><span><i style="background:#e0b000"></i>3★</span>
+        <span><i style="background:#ef7d22"></i>2★</span><span><i style="background:#d7261e"></i>1★</span><span><i style="background:#8a96a3"></i>Sense valorar</span>
+        <span class="lw">Més gruix: més vegades</span>
+      </div>
+
+      <button type="button" class="ghost wide" id="pickBtn">Valora una carretera</button>
+      <div class="pick" id="pickBox" hidden>
+        <p id="pickTxt"></p>
+        <div id="pickForm"></div>
+        <div class="btnrow">
+          <button type="button" class="ghost" id="pickUndo">Desfés el punt</button>
+          <button type="button" class="ghost" id="pickCancel">Cancel·la</button>
+          <button type="button" class="savebtn" id="pickSave" disabled>Desa la valoració</button>
+        </div>
+      </div>
+
+      <h2 class="hh">Trams</h2>
+      <ul class="trams" id="tramList"></ul>
+
+      <h2 class="hh">Sortides</h2>
+      <ul class="saved" id="rideList"></ul>
+
+      <h2 class="hh">Només entre setmana</h2>
+      <p class="muted">Els dissabtes, diumenges i festius, les propostes eviten aquestes zones i carreteres.</p>
+      <ul class="wkl" id="wkList"></ul>
+      <div class="wkadd">
+        <span class="lbl">Afegeix una carretera</span>
+        <form class="search" id="wkRoadForm"><input id="wkRoad" placeholder="Per exemple, BV-5114" aria-label="Referència de la carretera"><button type="submit" class="ghost">Afegeix</button></form>
+        <span class="lbl">Afegeix una zona</span>
+        <div class="search"><input id="wkZoneQ" type="search" placeholder="Poble o muntanya" aria-label="Cerca la zona">
+          <select id="wkZoneR" aria-label="Radi"><option value="3">3 km</option><option value="5" selected>5 km</option><option value="8">8 km</option><option value="12">12 km</option></select></div>
+        <div class="results" id="wkZoneRes"></div>
+        <button type="button" class="link" id="wkDefaults" hidden>Afegeix Montserrat i el Montseny</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="doneDlg" aria-labelledby="doneTitle">
+  <form id="doneForm" method="dialog">
+    <h2 id="doneTitle">Sortida feta</h2>
+    <p class="muted" id="doneRoute"></p>
+    <div class="row2">
+      <label>Dia<input type="date" id="doneDate" required></label>
+      <label>Vehicle<select id="doneVeh"><option value="ac">Autocaravana</option><option value="gc">Gran camper</option><option value="sc">Small camper</option></select></label>
+    </div>
+    <fieldset>
+      <legend>Etapes fetes</legend>
+      <div id="doneStages" class="chk"></div>
+    </fieldset>
+    <h3>Valora els trams</h3>
+    <p class="muted">Opcional. Els trams ben valorats sortiran més sovint a les propostes, i els d'1-2★ s'evitaran.</p>
+    <div class="dmwrap">
+      <div id="doneMap" aria-label="Mapa dels trams fets"></div>
+      <button type="button" class="dmall" id="doneAll">Tota la ruta</button>
+    </div>
+    <ol class="rate" id="doneTrams"></ol>
+    <div class="btnrow end">
+      <button type="button" class="ghost" id="doneCancel">Cancel·la</button>
+      <button type="submit" class="savebtn" id="doneSave">Desa a l'historial</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="data/radars-dgt.js?v=13"></script>
+<script src="js/geo.js?v=13"></script>
+<script src="js/services.js?v=13"></script>
+<script src="js/history.js?v=13"></script>
+<script src="js/extras.js?v=13"></script>
+<script src="js/generator.js?v=13"></script>
+<script src="js/stages.js?v=13"></script>
+<script src="js/store.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
+<script src="js/spots.js?v=13"></script>
+</body>
+</html>
