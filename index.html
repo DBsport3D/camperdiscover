@@ -11,14 +11,17 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=16">
+<link rel="stylesheet" href="css/app.css?v=17">
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <img src="logo-header.svg" alt="CamperDiscover" height="44">
   </div>
-  <div class="acct" id="acct"></div>
+  <div class="topr">
+    <button type="button" class="installbtn" id="installBtn" hidden><span aria-hidden="true">⬇</span> Instal·la<span class="wide"> l'app</span></button>
+    <div class="acct" id="acct"></div>
+  </div>
 </header>
 
 <main class="app">
@@ -325,6 +328,11 @@
   </aside>
 </main>
 
+<dialog id="installDlg" aria-labelledby="installTitle">
+  <h2 id="installTitle">Instal·la CamperDiscover</h2>
+  <div class="ibody"></div>
+  <div class="btnrow"><button type="button" class="ghost" id="installCopy">Copia l'enllaç</button><button type="button" class="primary" id="installClose">D'acord</button></div>
+</dialog>
 <dialog id="doneDlg" aria-labelledby="doneTitle">
   <form id="doneForm" method="dialog">
     <h2 id="doneTitle">Sortida feta</h2>
@@ -358,16 +366,17 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data/radars-dgt.js?v=16"></script>
-<script src="js/geo.js?v=16"></script>
-<script src="js/services.js?v=16"></script>
-<script src="js/history.js?v=16"></script>
-<script src="js/extras.js?v=16"></script>
-<script src="js/generator.js?v=16"></script>
-<script src="js/stages.js?v=16"></script>
-<script src="js/store.js?v=16"></script>
-<script src="js/osmdata.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
-<script src="js/spots.js?v=16"></script>
+<script src="data/radars-dgt.js?v=17"></script>
+<script src="js/geo.js?v=17"></script>
+<script src="js/services.js?v=17"></script>
+<script src="js/history.js?v=17"></script>
+<script src="js/extras.js?v=17"></script>
+<script src="js/generator.js?v=17"></script>
+<script src="js/stages.js?v=17"></script>
+<script src="js/store.js?v=17"></script>
+<script src="js/install.js?v=17"></script>
+<script src="js/osmdata.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
+<script src="js/spots.js?v=17"></script>
 </body>
 </html>
