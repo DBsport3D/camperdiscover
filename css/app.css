@@ -368,3 +368,10 @@ dialog#doneDlg::backdrop { background: #0009; }
 .spext .ext { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 14px; }
 .spext .ext b { display: block; color: var(--blue); }
 @media (max-width: 700px) { .sp-legend { max-height: 32vh; } .sp-legend button { font-size: 12px; padding: 2px 4px; } }
+
+/* Què es mostra al mapa al llarg de la ruta */
+.showbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.showbar .chip span { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+.showbar .chip input:disabled + span { cursor: default; }
+.poipin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid #7c3aed;
+  font-size: 14px; box-shadow: 0 1px 4px #0006; }
