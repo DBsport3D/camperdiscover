@@ -1,0 +1,91 @@
+# Publica CamperDiscover a GitHub Pages amb les dades preparades d'OpenStreetMap.
+# - En cada canvi a la branca main: publica l'app amb les dades de la setmana (ja generades, en memòria cau).
+# - Cada dilluns de matinada: torna a generar les dades a partir dels extractes de Geofabrik.
+# - També es pot executar a mà: pestanya Actions → "Publica l'app" → Run workflow.
+# Si la generació falla, es publiquen les dades de la setmana anterior.
+name: Publica l'app
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setmana
+        id: wk
+        run: echo "key=osm-v1-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Recupera les dades
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: osmdata
+          key: ${{ steps.wk.outputs.key }}
+          restore-keys: osm-v1-
+
+      - name: Instal·la les eines
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          pip install --quiet osmium
+
+      - name: Genera les dades d'OpenStreetMap
+        id: gen
+        if: steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          bash tools/build_osm.sh osmdata.new
+          rm -rf osmdata
+          mv osmdata.new osmdata
+
+      - name: Desa les dades de la setmana
+        if: steps.gen.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: osmdata
+          key: ${{ steps.wk.outputs.key }}
+
+      - name: Prepara el lloc
+        run: |
+          mkdir -p _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'tools' --exclude 'osmdata*' --exclude '_site' --exclude '*.psd' ./ _site/
+          if [ -f osmdata/index.json ]; then
+            mkdir -p _site/data/osm
+            cp -r osmdata/. _site/data/osm/
+          else
+            echo "::warning::No hi ha dades preparades: l'app farà servir els servidors d'OpenStreetMap en directe."
+          fi
+          du -sh _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
