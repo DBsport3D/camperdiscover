@@ -272,13 +272,18 @@
   ];
   async function poisAlong(res, t0, stops, maxOff = 1.5) {
     const sm = samples(res, 0.5, stops);
-    let line = sm.filter((x, i) => i % 4 === 0);
-    if (line.length > 250) { const k = Math.ceil(line.length / 250); line = line.filter((x, i) => i % k === 0); }
-    line.push(sm[sm.length - 1]);
-    const A = `(around:${Math.round(maxOff * 1000)},${line.map(x => x.p[0].toFixed(5) + ',' + x.p[1].toFixed(5)).join(',')})`;
-    const q = `[out:json][timeout:60];(nwr["tourism"~"^(attraction|viewpoint|museum|theme_park|zoo)$"]${A};`
-      + `nwr["historic"~"^(castle|fort|city_gate|monastery|archaeological_site|ruins|monument|tower)$"]["name"]${A};`
-      + `nwr["waterway"="waterfall"]["name"]${A};nwr["natural"~"^(waterfall|cave_entrance)$"]["name"]${A};);out center tags 250;`;
+    // Consulta per rectangles petits (trossos de ~15 km de ruta): molt més ràpida que "around" amb una línia llarga.
+    const pad = maxOff / 111, boxes = [];
+    let cur = null;
+    for (const x of sm) {
+      if (!cur || x.km - cur.km0 > 15) { cur = { km0: x.km, s: 90, w: 180, n: -90, e: -180 }; boxes.push(cur); }
+      cur.s = Math.min(cur.s, x.p[0]); cur.n = Math.max(cur.n, x.p[0]); cur.w = Math.min(cur.w, x.p[1]); cur.e = Math.max(cur.e, x.p[1]);
+    }
+    const bb = boxes.map(b => { const k = pad / Math.cos(b.s * Math.PI / 180); return `(${(b.s - pad).toFixed(4)},${(b.w - k).toFixed(4)},${(b.n + pad).toFixed(4)},${(b.e + k).toFixed(4)})`; });
+    const sel = ['nwr["tourism"~"^(attraction|viewpoint|museum|theme_park|zoo)$"]',
+      'nwr["historic"~"^(castle|fort|city_gate|monastery|archaeological_site|ruins|monument|tower)$"]["name"]',
+      'nwr["waterway"="waterfall"]["name"]', 'nwr["natural"~"^(waterfall|cave_entrance)$"]["name"]'];
+    const q = `[out:json][timeout:60];(${bb.flatMap(b => sel.map(x => x + b + ';')).join('')});out center tags;`;
     const d = await RC.overpass(q, null, true);
     if (!d) return { failed: true, list: [] };
     const g = gridOf(sm), list = [], seen = new Set();

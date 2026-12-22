@@ -585,7 +585,7 @@
         </form>
         ${extrasShell()}
         ${S.single ? `<h3>Ruta a Google Maps</h3>
-        <p class="muted">Tota la ruta en un sol enllaç${S.stages[0].wps.length ? `, amb ${S.stages[0].wps.length} punts de pas perquè Google Maps segueixi les carreteres triades` : ': amb vies ràpides, Google Maps ja tria autopistes i autovies'}. Si entre punt i punt Google es desvia, a Més opcions pots triar "Diverses etapes", que afegeix més punts.</p>`
+        <p class="muted">${S.stages[0].wps.length ? `Tota la ruta en un sol enllaç, amb ${S.stages[0].wps.length} punts de pas perquè Google Maps segueixi les carreteres triades. Si entre punt i punt Google es desvia, a Més opcions pots triar "Diverses etapes", que en posa més.` : 'Tota la ruta en un sol enllaç, sense punts de pas: amb vies ràpides, Google Maps ja tria autopistes i autovies.'}</p>`
         : `<h3>Etapes per a Google Maps</h3>
         <p class="muted">${S.forced ? 'Hi ha més parades i punts teus dels que caben en un sol enllaç, així que la ruta va en etapes. ' : ''}Obre cada etapa en arribar al final de l'anterior: Google Maps sortirà d'on siguis.</p>`}
         ${st.params.avoidTolls ? `<div class="tip">Els enllaços de Google Maps no poden indicar "evitar peatges". Perquè no agafi autopistes de peatge entre punt i punt, a Google Maps obre <b>Opcions de ruta</b> i activa <b>Evita els peatges</b> i <b>Recorda la configuració</b>. Només cal fer-ho un cop.</div>` : ''}
@@ -610,6 +610,7 @@
 
   $('#detail').addEventListener('click', async e => {
     const t = e.target;
+    if (t.dataset && t.dataset.poiretry) { const a = st.alts[st.sel]; if (a && a.x) a.x.poi = null; loadExtras(); renderExtras(); return; }
     const pb = t.closest && t.closest('[data-poi]');
     if (pb) { const a = st.alts[st.sel], r = a && a.x && a.x.poi && a.x.poi.data.list[+pb.dataset.poi]; if (r) map.setView(r.p, 15); return; }
     if (t.id === 'editBtn') setEditing(!st.editing);
@@ -780,7 +781,7 @@
     const l = loadingTxt(x, "els llocs d'interès");
     if (l) return xbox('pob', head, l);
     const d = x.data;
-    if (d.failed) return xbox('pob', head, `<p class="warn">Els servidors d'OpenStreetMap estan saturats. Torna-ho a provar d'aquí a una estona.</p>`);
+    if (d.failed) return xbox('pob', head, `<p class="warn">Els servidors d'OpenStreetMap estan saturats ara mateix.</p><button type="button" class="ghost sm" data-poiretry="1">Torna-ho a provar</button>`);
     if (!d.list.length) return xbox('pob', head, `<p class="muted">Cap lloc d'interès conegut a menys d'1,5 km de la ruta.</p>`);
     return xbox('pob', head, `<details><summary>${d.list.length === 1 ? '1 lloc' : d.list.length + ' llocs'} a menys d'1,5 km de la ruta</summary>
       <ul class="xl">${d.list.map((r, i) => `<li><span>km ${Math.round(r.km)} · ${r.ico} <b>${esc(r.name)}</b>${r.name !== r.lbl ? ' · ' + esc(r.lbl) : ''}</span>
