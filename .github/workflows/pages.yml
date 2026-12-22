@@ -67,7 +67,9 @@ jobs:
       - name: Prepara el lloc
         run: |
           mkdir -p _site
-          rsync -a --exclude '.git' --exclude '.github' --exclude 'tools' --exclude 'osmdata*' --exclude '_site' --exclude '*.psd' ./ _site/
+          # Exclusions ancorades a l'arrel (amb /), perquè no treguin fitxers amb el mateix nom de dins de js/ o data/.
+          rsync -a --exclude '/.git' --exclude '/.github' --exclude '/tools' --exclude '/osmdata' --exclude '/osmdata.new' --exclude '/_site' --exclude '*.psd' ./ _site/
+          test -f _site/js/osmdata.js
           if [ -f osmdata/index.json ]; then
             mkdir -p _site/data/osm
             cp -r osmdata/. _site/data/osm/
