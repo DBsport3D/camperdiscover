@@ -375,3 +375,33 @@ dialog#doneDlg::backdrop { background: #0009; }
 .showbar .chip input:disabled + span { cursor: default; }
 .poipin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid #7c3aed;
   font-size: 14px; box-shadow: 0 1px 4px #0006; }
+
+/* Botó i finestra d'instal·lar l'app */
+.topr { display: flex; align-items: center; gap: 8px; }
+.installbtn { background: #3ccf95; color: #000; border: 0; border-radius: 999px; padding: 6px 12px; min-height: 36px; font: 600 14px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.installbtn[hidden] { display: none; }
+@media (max-width: 520px) {
+  .brand img { height: 28px; }
+  .top { gap: 8px; padding: 0 10px; }
+  .installbtn { padding: 6px 10px; font-size: 13px; }
+  .acct button { padding: 6px 10px; font-size: 13px; }
+}
+dialog#installDlg { width: min(460px, calc(100vw - 24px)); padding: 18px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); box-shadow: 0 10px 40px #0008; }
+dialog#installDlg::backdrop { background: #0009; }
+#installDlg h2 { margin: 0 0 8px; font-size: 26px; }
+#installDlg ol { padding-left: 20px; line-height: 1.5; }
+#installDlg li { margin-bottom: 6px; }
+#installDlg .btnrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+#installDlg .primary { width: auto; padding: 8px 18px; font-size: 18px; }
+.ishare { display: inline-block; width: 14px; height: 16px; vertical-align: -2px; border: 2px solid currentColor; border-top: 0; border-radius: 2px; position: relative; margin: 0 2px; }
+.ishare::before { content: ''; position: absolute; left: 50%; top: -8px; width: 2px; height: 12px; background: currentColor; transform: translateX(-50%); }
+.ishare::after { content: ''; position: absolute; left: 50%; top: -9px; width: 6px; height: 6px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; transform: translateX(-50%) rotate(45deg); }
+.brand { min-width: 0; flex-shrink: 1; }
+.brand img { max-width: 100%; object-fit: contain; object-position: left; }
+.topr { flex-shrink: 0; }
+@media (max-width: 420px) {
+  .brand img { height: 22px; }
+  .installbtn .wide { display: none; }
+  .acct { font-size: 12px; }
+  .acct .who { max-width: 6em; }
+}
