@@ -1,6 +1,23 @@
 /* Divideix una ruta en etapes per a Google Maps i genera enllaços, GPX i avisos de combustible. */
 (function (RC) {
   const SPACING = { normal: 6, baixa: 10, mbaixa: 15 };
+  /* Tria n punts dels candidats: tots els obligatoris i, de la resta, els que queden més ben repartits. */
+  function pickSpread(list, n, total) {
+    const must = list.filter(x => x.must);
+    if (must.length >= n) return must.slice(0, n);
+    const rest = list.filter(x => !x.must), out = [...must];
+    // Punts lliures: el candidat més proper a cada posició ideal (repartides a parts iguals per tota la ruta).
+    const free = n - must.length;
+    for (let j = 1; j <= free && rest.length; j++) {
+      const target = total * j / (free + 1);
+      let best = 0;
+      rest.forEach((x, i) => { if (Math.abs(x.km - target) < Math.abs(rest[best].km - target)) best = i; });
+      const x = rest[best];
+      if (!out.some(y => Math.abs(y.km - x.km) < 2)) out.push(x);
+      rest.splice(best, 1);
+    }
+    return out.sort((a, b) => a.km - b.km);
+  }
   const fmtP = p => p[0].toFixed(6) + ',' + p[1].toFixed(6);
 
   /* Temps acumulat (s) a cada punt de la ruta, repartint el temps de cada maniobra per distància. */
@@ -40,7 +57,8 @@
     });
     // Dins de poblacions grans no cal fixar el camí: que Google Maps triï el més ràpid.
     const urban = km => opt.towns && opt.towns.length && RC.inTowns(RC.pointAtKm(c, cu, km).p, opt.towns);
-    for (const m of res.man) {
+    // Vies ràpides: cap punt de pas propi; Google Maps ja tria autopistes i autovies.
+    if (!opt.fast) for (const m of res.man) {
       const a = cu[m.b], b = cu[Math.min(m.e, c.length - 1)];
       if (b - a < 0.2) continue;
       const k = a + Math.min(0.6, (b - a) / 2);
@@ -65,14 +83,27 @@
     let prevKm = 0;
     for (const x of [...kept, { km: total, end: true }]) {
       const gap = x.km - prevKm;
-      if (gap > 2 * S) {
+      if (gap > 2 * S && !opt.fast) {
         const k = Math.ceil(gap / (1.6 * S)) - 1;
         for (let j = 1; j <= k; j++) { const fk = prevKm + gap * j / (k + 1); if (!urban(fk)) filled.push({ km: fk, must: false, kind: 'fill' }); }
       }
       if (!x.end) filled.push(x);
       prevKm = x.km;
     }
-    const pins = filled.map(x => { const a = RC.pointAtKm(c, cu, x.km); return { ...x, p: a.p, i: a.i }; });
+    let pins = filled.map(x => { const a = RC.pointAtKm(c, cu, x.km); return { ...x, p: a.p, i: a.i }; });
+    const delayAt = (km, incl) => stops.reduce((s, x) => s + ((incl ? x.km <= km + 0.01 : x.km < km - 0.01) ? x.sec : 0), 0);
+    const base = { total, cu, tc, stops, stopSec: stops.reduce((s, x) => s + x.sec, 0) };
+
+    /* Una sola etapa (per defecte): tota la ruta en un enllaç, amb com a màxim maxWp punts de pas ben repartits.
+       Només es parteix si hi ha més punts obligatoris (parades, punts teus) dels que cap en un enllaç. */
+    const mustN = pins.filter(x => x.must).length;
+    if (opt.single !== false && mustN <= maxWp) {
+      pins = pins.length > maxWp ? pickSpread(pins, maxWp, total) : pins;
+      const to = { km: total, p: c[c.length - 1], i: c.length - 1, kind: 'end' };
+      const from = { km: 0, p: c[0], i: 0 };
+      return { ...base, pins, single: true, stages: [{ n: 1, from, to, wps: pins, km: total,
+        t0: 0, t1: timeAtKm(c, cu, tc, total) + delayAt(total, false), i0: 0, i1: c.length - 1 }] };
+    }
 
     const pts = [...pins, { km: total, p: c[c.length - 1], i: c.length - 1, kind: 'end' }];
     // Primer es talla a cada parada; després, cada tros en etapes de maxWp punts de pas com a màxim.
@@ -96,7 +127,7 @@
         from = to;
       }
     }
-    return { pins, stages, total, cu, tc, stops, stopSec: stops.reduce((s, x) => s + x.sec, 0) };
+    return { ...base, pins, stages, single: false, forced: opt.single !== false };
   }
 
   function gmapsUrl(st, navigate) {

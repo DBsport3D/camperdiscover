@@ -111,7 +111,7 @@
   /* ---------- Preferències del formulari ---------- */
   function savePrefs() {
     const p = { veh: radio('veh'), roads: radio('roads'), hours: $('#hours').value, appr: $('#appr').value,
-      dir: $('#dir').value, tolls: $('#tolls').checked, maxWp: $('#maxWp').value, density: $('#density').value,
+      dir: $('#dir').value, tolls: $('#tolls').checked, maxWp: $('#maxWp').value, dens2: $('#density').value, stagesMode: $('#stagesMode').value,
       lunchOn: $('#lunchOn').checked, lunchAt: $('#lunchAt').value, lunchMin: $('#lunchMin').value, trafficOn: $('#trafficOn').checked };
     try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { /* sense emmagatzematge */ }
   }
@@ -125,7 +125,8 @@
     if (p.dir != null) $('#dir').value = p.dir;
     if (p.tolls != null) $('#tolls').checked = p.tolls;
     if (p.maxWp) $('#maxWp').value = p.maxWp;
-    if (p.density && $(`#density option[value="${p.density}"]`)) $('#density').value = p.density;
+    if (p.dens2 && $(`#density option[value="${p.dens2}"]`)) $('#density').value = p.dens2;
+    if (p.stagesMode) $('#stagesMode').value = p.stagesMode;
     if (p.lunchOn != null) $('#lunchOn').checked = p.lunchOn;
     if (p.lunchAt) $('#lunchAt').value = p.lunchAt;
     if (p.lunchMin) $('#lunchMin').value = p.lunchMin;
@@ -162,7 +163,7 @@
     }
     if (e.target.id === 'when') renderWk();
     if (e.target.id === 'trafficOn') { savePrefs(); trafficLayers(); if (st.sel >= 0) { renderDetail(); drawRoutes(false); } }
-    if (['maxWp', 'density', 'fuel', 'fuelType', 'when', 'lunchOn', 'lunchAt', 'lunchMin', 'lunchPlace'].includes(e.target.id) && st.sel >= 0) { computeStages(); renderDetail(); drawRoutes(false); }
+    if (['maxWp', 'density', 'stagesMode', 'fuel', 'fuelType', 'when', 'lunchOn', 'lunchAt', 'lunchMin', 'lunchPlace'].includes(e.target.id) && st.sel >= 0) { computeStages(); renderDetail(); drawRoutes(false); }
   });
 
   /* ---------- Cerca de llocs ---------- */
@@ -400,7 +401,7 @@
 
   function computeStages() {
     const alt = st.alts[st.sel];
-    st.staged = RC.makeStages(alt.res, alt.controls, { maxWp: +$('#maxWp').value, density: $('#density').value, towns: alt.towns });
+    st.staged = RC.makeStages(alt.res, alt.controls, stageOpts(alt));
   }
 
   function selectAlt(i, fit) {
@@ -542,6 +543,12 @@
     } finally { setBusy(false); }
   }
 
+  /* Opcions per partir la ruta en enllaços de Google Maps. */
+  function stageOpts(alt) {
+    const fast = (st.params && st.params.roads) === 'fast';
+    return { maxWp: +$('#maxWp').value, density: $('#density').value, towns: alt.towns, fast, single: $('#stagesMode').value !== 'multi' };
+  }
+
   /* ---------- Detall i etapes ---------- */
   const PIN_LABEL = { turn: 'Després del gir', auto: 'Punt de corbes', user: 'El teu punt', link: 'Inici o fi del tram de corbes',
     fill: 'Punt intermedi', end: 'Final de la ruta' };
@@ -577,17 +584,19 @@
           <button type="submit">${st.savedId ? 'Actualitza' : 'Desa'}</button>
         </form>
         ${extrasShell()}
-        <h3>Etapes per a Google Maps</h3>
-        <p class="muted">Obre cada etapa en arribar al final de l'anterior: Google Maps sortirà d'on siguis. Els punts de pas ja fixen les carreteres; si Google es desvia, posa la densitat de punts en "Normal" (a Més opcions).</p>
+        ${S.single ? `<h3>Ruta a Google Maps</h3>
+        <p class="muted">Tota la ruta en un sol enllaç${S.stages[0].wps.length ? `, amb ${S.stages[0].wps.length} punts de pas perquè Google Maps segueixi les carreteres triades` : ': amb vies ràpides, Google Maps ja tria autopistes i autovies'}. Si entre punt i punt Google es desvia, a Més opcions pots triar "Diverses etapes", que afegeix més punts.</p>`
+        : `<h3>Etapes per a Google Maps</h3>
+        <p class="muted">${S.forced ? 'Hi ha més parades i punts teus dels que caben en un sol enllaç, així que la ruta va en etapes. ' : ''}Obre cada etapa en arribar al final de l'anterior: Google Maps sortirà d'on siguis.</p>`}
         ${st.params.avoidTolls ? `<div class="tip">Els enllaços de Google Maps no poden indicar "evitar peatges". Perquè no agafi autopistes de peatge entre punt i punt, a Google Maps obre <b>Opcions de ruta</b> i activa <b>Evita els peatges</b> i <b>Recorda la configuració</b>. Només cal fer-ho un cop.</div>` : ''}
         <ol class="stages">${S.stages.map(sg => `
           <li class="stage">
-            <div class="hd"><h3>Etapa ${sg.n}</h3><span class="eta">${at(sg.t0)} → ${at(sg.t1)}</span></div>
+            <div class="hd"><h3>${S.single ? 'Tota la ruta' : 'Etapa ' + sg.n}</h3><span class="eta">${at(sg.t0)} → ${at(sg.t1)}</span></div>
             ${stopAfter(sg)}
             <div class="nums"><span>${RC.fmtKm(sg.km)}</span><span>${RC.fmtDur(sg.t1 - sg.t0)}</span><span>${sg.wps.length} punts de pas</span></div>
             <a class="go" href="${esc(RC.gmapsUrl(sg, true))}" target="_blank" rel="noopener">Navega amb Google Maps</a>
             <div class="sub">
-              <a href="${esc(RC.gmapsUrl(sg, false))}" target="_blank" rel="noopener">Previsualitza l'etapa</a>
+              <a href="${esc(RC.gmapsUrl(sg, false))}" target="_blank" rel="noopener">Previsualitza ${S.single ? 'la ruta' : "l'etapa"}</a>
               <button type="button" class="link" data-copy="${sg.n - 1}">Copia l'enllaç</button>
             </div>
             <details><summary>Punts un a un (Waze)</summary><ol>
@@ -601,6 +610,8 @@
 
   $('#detail').addEventListener('click', async e => {
     const t = e.target;
+    const pb = t.closest && t.closest('[data-poi]');
+    if (pb) { const a = st.alts[st.sel], r = a && a.x && a.x.poi && a.x.poi.data.list[+pb.dataset.poi]; if (r) map.setView(r.p, 15); return; }
     if (t.id === 'editBtn') setEditing(!st.editing);
     else if (t.id === 'undoBtn') undo();
     else if (t.id === 'doneBtn') doneFromDetail();
@@ -747,11 +758,41 @@
 
   function extrasShell() { return '<section class="extras" id="extras" aria-live="polite"></section>'; }
 
+  /* Què es mostra al mapa a més de la ruta: els radars sempre; gasolineres i llocs d'interès, si es vol. */
+  const SHOW_LS = 'apprutes.mapshow';
+  let show = { fuel: false, poi: false };
+  try { show = { ...show, ...JSON.parse(localStorage.getItem(SHOW_LS) || '{}') }; } catch (e) { /* res */ }
+  function showBar() {
+    const c = (k, ico, txt) => `<label class="chip"><input type="checkbox" data-show="${k}"${show[k] ? ' checked' : ''}><span><i>${ico}</i>${txt}</span></label>`;
+    return `<div class="showbar"><span class="muted small">Mostra al mapa:</span>
+      <label class="chip"><input type="checkbox" checked disabled><span><i>📷</i>Radars</span></label>
+      ${c('fuel', '⛽', 'Gasolineres')}${c('poi', '🏰', "Llocs d'interès turístic")}</div>`;
+  }
+  $('#detail').addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.show;
+    if (!k) return;
+    show[k] = e.target.checked;
+    try { localStorage.setItem(SHOW_LS, JSON.stringify(show)); } catch (er) { /* res */ }
+    loadExtras(); renderExtras(); drawRoutes(false);
+  });
+  function poiHtml(x) {
+    const head = "Llocs d'interès turístic";
+    const l = loadingTxt(x, "els llocs d'interès");
+    if (l) return xbox('pob', head, l);
+    const d = x.data;
+    if (d.failed) return xbox('pob', head, `<p class="warn">Els servidors d'OpenStreetMap estan saturats. Torna-ho a provar d'aquí a una estona.</p>`);
+    if (!d.list.length) return xbox('pob', head, `<p class="muted">Cap lloc d'interès conegut a menys d'1,5 km de la ruta.</p>`);
+    return xbox('pob', head, `<details><summary>${d.list.length === 1 ? '1 lloc' : d.list.length + ' llocs'} a menys d'1,5 km de la ruta</summary>
+      <ul class="xl">${d.list.map((r, i) => `<li><span>km ${Math.round(r.km)} · ${r.ico} <b>${esc(r.name)}</b>${r.name !== r.lbl ? ' · ' + esc(r.lbl) : ''}</span>
+        <button type="button" class="ghost sm" data-poi="${i}">Al mapa</button></li>`).join('')}</ul></details>
+      <p class="muted small">D'OpenStreetMap. Toca un lloc al mapa per veure'n els enllaços o afegir-lo com a punt de pas.</p>`);
+  }
+
   function xKeys(a) {
     const S = st.staged, w = $('#when').value;
     const base = Math.round(a.res.time) + '|' + a.res.coords.length + '|' + S.stops.map(x => Math.round(x.km) + ':' + x.sec).join(',');
     return { weather: base + '|' + w, fuel: base + '|' + w + '|' + $('#fuelType').value, radars: base + '|' + w, traffic: trafficKey() ? base + '|' + trafficKey() + '|' + Math.floor(Date.now() / 300e3) : null,
-      lunch: $('#lunchOn').checked ? base + '|' + w + '|' + $('#lunchAt').value : null };
+      lunch: $('#lunchOn').checked ? base + '|' + w + '|' + $('#lunchAt').value : null, poi: show.poi ? base : null };
   }
   function loadExtras() {
     const a = st.alts[st.sel];
@@ -770,6 +811,7 @@
     run('fuel', K.fuel, () => RC.stationsAlong(a.res, $('#fuelType').value, t0, stops));
     run('traffic', K.traffic, () => RC.trafficAlong(a.res, t0, stops, trafficKey()));
     run('radars', K.radars, () => RC.radarsAlong(a.res, t0, stops), d => { a.radarSum = d; renderAlts(); });
+    run('poi', K.poi, () => RC.poisAlong(a.res, t0, stops));
     run('lunch', K.lunch, () => RC.lunchAlong(a.res, t0, $('#lunchAt').value, stops), async (d, slot) => {
       // Els restaurants sense poble a OSM: busquem el nom del poble dels primers grups.
       for (const g of (d.towns || []).slice(0, 4)) {
@@ -785,7 +827,7 @@
     const box = $('#extras'), a = st.alts[st.sel];
     if (!box || !a) return;
     const x = a.x || {};
-    box.innerHTML = `<h3>Al llarg de la ruta</h3>${weatherHtml(x.weather)}${trafficHtml(x.traffic)}${radarsHtml(x.radars)}${lunchHtml(a, x.lunch)}${fuelHtml(a, x.fuel)}`;
+    box.innerHTML = `<h3>Al llarg de la ruta</h3>${showBar()}${weatherHtml(x.weather)}${trafficHtml(x.traffic)}${radarsHtml(x.radars)}${show.poi ? poiHtml(x.poi) : ''}${lunchHtml(a, x.lunch)}${fuelHtml(a, x.fuel)}`;
     const q = $('#lunchQ');
     if (q) setupSearch(q, $('#lunchRes'), o => addStopAt(o.p, 'lunch', o.name.split(',')[0]));
   }
@@ -969,12 +1011,21 @@
     }
     if (x.fuel && x.fuel.state === 'ok' && !S.stops.some(y => y.kind === 'fuel')) {
       const d = x.fuel.data, sug = RC.suggestStation(d.list, S.total, +$('#fuel').value || 0);
-      d.list.filter(s => s.open !== false || (sug && sug.st === s)).slice(0, 60).forEach(s => {
+      d.list.filter(s => (show.fuel && s.open !== false) || (sug && sug.st === s)).slice(0, 60).forEach(s => {
         const i = d.list.indexOf(s), isSug = sug && sug.st === s;
         L.marker(s.p, { icon: fuelIcon(isSug), zIndexOffset: isSug ? 500 : 0 }).bindPopup(`<div class="tpop"><b>${esc(stName(s))}</b><br>${eur(s.price)} · km ${Math.round(s.km)}<br>${OPEN_TXT[s.open]} a les ${clockAt(s.t)}
           <div class="popbtns"><button data-stop="fuel" data-i="${i}">Para-hi a repostar</button></div></div>`).addTo(lyRoutes);
       });
     }
+    if (show.poi && x.poi && x.poi.state === 'ok') x.poi.data.list.forEach((r, i) => {
+      const links = [r.wiki && `<a href="${esc(r.wiki)}" target="_blank" rel="noopener">Viquipèdia</a>`,
+        r.web && `<a href="${esc(r.web)}" target="_blank" rel="noopener">Web</a>`,
+        `<a href="https://www.google.com/maps/search/?api=1&query=${r.p[0].toFixed(6)},${r.p[1].toFixed(6)}" target="_blank" rel="noopener">Google Maps</a>`].filter(Boolean).join(' · ');
+      L.marker(r.p, { icon: L.divIcon({ className: '', html: `<div class="poipin">${r.ico}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), title: r.name })
+        .bindPopup(`<div class="tpop"><b>${esc(r.name)}</b><br>${esc(r.lbl)} · km ${Math.round(r.km)} · a ${RC.fmtKm(r.off)} de la ruta
+          ${r.hours ? '<br>Horari: ' + esc(r.hours) : ''}${r.fee === 'yes' ? '<br>De pagament' : ''}<br>${links}
+          <div class="popbtns"><button data-poiwp="${i}">Afegeix com a punt de pas</button></div></div>`).addTo(lyRoutes);
+    });
     if (x.lunch && x.lunch.state === 'ok' && x.lunch.data.towns && !S.stops.some(y => y.kind === 'lunch')) {
       const d = x.lunch.data;
       d.towns.slice(0, 4).flatMap(g => g.items.slice(0, 8)).forEach(r => {
@@ -984,6 +1035,13 @@
     }
   }
   map.getContainer().addEventListener('click', e => {
+    const pw = e.target.closest('[data-poiwp]');
+    if (pw) {
+      const a = st.alts[st.sel], r = a && a.x && a.x.poi && a.x.poi.data && a.x.poi.data.list[+pw.dataset.poiwp];
+      map.closePopup();
+      if (r) { addWp({ p: r.p, name: r.name }); toast('Afegit com a punt de pas. Torna a proposar les rutes perquè hi passin.'); }
+      return;
+    }
     const f = e.target.closest('[data-favr]');
     if (f) { map.closePopup(); saveRestFromLunch(+f.dataset.favr); return; }
     const b = e.target.closest('[data-stop]');
@@ -1395,7 +1453,7 @@
     if (ctx) ({ alt, staged } = ctx);
     else {
       alt = deserialize(d).alt;
-      staged = RC.makeStages(alt.res, alt.controls, { maxWp: +$('#maxWp').value, density: $('#density').value, towns: alt.towns });
+      staged = RC.makeStages(alt.res, alt.controls, stageOpts(alt));
     }
     done = { doc: d, alt, staged, sel: new Set(staged.stages.map((s, i) => i)), rate: new Map(), segs: [] };
     const nPrev = (d.rides || []).length;

@@ -258,6 +258,49 @@
   }
 
 
+  /* ---------- Llocs d'interès turístic a prop de la ruta (OpenStreetMap) ---------- */
+  const POI_TYPES = [
+    { k: 'viewpoint', ico: '🌄', lbl: 'Mirador', test: t => t.tourism === 'viewpoint' },
+    { k: 'castle', ico: '🏰', lbl: 'Castell', test: t => /^(castle|fort|city_gate)$/.test(t.historic || '') },
+    { k: 'monastery', ico: '⛪', lbl: 'Monestir o ermita', test: t => /^(monastery|wayside_shrine)$/.test(t.historic || '') || t.amenity === 'monastery' },
+    { k: 'museum', ico: '🏛️', lbl: 'Museu', test: t => t.tourism === 'museum' },
+    { k: 'ruins', ico: '🏺', lbl: 'Jaciment o ruïnes', test: t => /^(archaeological_site|ruins)$/.test(t.historic || '') },
+    { k: 'monument', ico: '🗿', lbl: 'Monument', test: t => /^(monument|tower|memorial)$/.test(t.historic || '') },
+    { k: 'waterfall', ico: '💧', lbl: 'Cascada', test: t => t.waterway === 'waterfall' || t.natural === 'waterfall' },
+    { k: 'cave', ico: '🕳️', lbl: 'Cova', test: t => t.natural === 'cave_entrance' },
+    { k: 'attraction', ico: '⭐', lbl: 'Atracció turística', test: t => /^(attraction|theme_park|zoo)$/.test(t.tourism || '') },
+  ];
+  async function poisAlong(res, t0, stops, maxOff = 1.5) {
+    const sm = samples(res, 0.5, stops);
+    let line = sm.filter((x, i) => i % 4 === 0);
+    if (line.length > 250) { const k = Math.ceil(line.length / 250); line = line.filter((x, i) => i % k === 0); }
+    line.push(sm[sm.length - 1]);
+    const A = `(around:${Math.round(maxOff * 1000)},${line.map(x => x.p[0].toFixed(5) + ',' + x.p[1].toFixed(5)).join(',')})`;
+    const q = `[out:json][timeout:60];(nwr["tourism"~"^(attraction|viewpoint|museum|theme_park|zoo)$"]${A};`
+      + `nwr["historic"~"^(castle|fort|city_gate|monastery|archaeological_site|ruins|monument|tower)$"]["name"]${A};`
+      + `nwr["waterway"="waterfall"]["name"]${A};nwr["natural"~"^(waterfall|cave_entrance)$"]["name"]${A};);out center tags 250;`;
+    const d = await RC.overpass(q, null, true);
+    if (!d) return { failed: true, list: [] };
+    const g = gridOf(sm), list = [], seen = new Set();
+    for (const el of d.elements) {
+      const p = el.center ? [el.center.lat, el.center.lon] : [el.lat, el.lon];
+      const tg = el.tags || {}, ty = POI_TYPES.find(x => x.test(tg));
+      if (!ty || !isFinite(p[0])) continue;
+      if (!tg.name && ty.k !== 'viewpoint') continue;
+      const nr = nearestSample(g, sm, p);
+      if (!nr || nr.d > maxOff + 0.3) continue;
+      const key = (tg.name || '') + '|' + p[0].toFixed(3) + p[1].toFixed(3);
+      if (seen.has(key)) continue; seen.add(key);
+      const wp = tg.wikipedia && tg.wikipedia.match(/^([a-z-]+):(.+)$/);
+      list.push({ p, name: tg.name || ty.lbl, type: ty.k, ico: ty.ico, lbl: ty.lbl, km: sm[nr.i].km, off: nr.d,
+        at: new Date(t0.getTime() + sm[nr.i].t * 1000),
+        wiki: wp ? `https://${wp[1]}.wikipedia.org/wiki/${encodeURIComponent(wp[2].replace(/ /g, '_'))}` : '',
+        web: tg.website || tg['contact:website'] || '', osm: el.type + '/' + el.id, hours: tg.opening_hours || '', fee: tg.fee || '' });
+    }
+    list.sort((a, b) => a.km - b.km);
+    return { list };
+  }
+
   /* ---------- Radars ----------
      Només radars fixos i de tram oficials: DGT (fitxer data/radars-dgt.js, perquè el servidor de la DGT
      no deixa llegir-lo des d'una altra web), Servei Català de Trànsit (en directe) i, al País Basc i
@@ -397,5 +440,5 @@
     return s;
   }
 
-  Object.assign(RC, { trafficAlong, radarsAlong, utm31, stationsAlong, suggestStation, openAt, fuelLabel, weatherAlong, lunchAlong, shareText, stopDelay });
+  Object.assign(RC, { poisAlong, POI_TYPES, trafficAlong, radarsAlong, utm31, stationsAlong, suggestStation, openAt, fuelLabel, weatherAlong, lunchAlong, shareText, stopDelay });
 })(window.RC = window.RC || {});
