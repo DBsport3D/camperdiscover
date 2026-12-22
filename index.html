@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -153,8 +153,11 @@
             <p class="muted small">És gratuïta: com aconseguir-la, al README (Part 8). Es desa al teu compte.</p>
           </div>
           <label>Densitat de punts de pas
-            <select id="density"><option value="normal" selected>Normal (cada ~6 km, segueix millor la ruta)</option>
-              <option value="baixa">Baixa (cada ~10 km)</option><option value="mbaixa">Molt baixa (cada ~15 km, menys etapes)</option></select></label>
+            <select id="density"><option value="normal">Normal (cada ~6 km, segueix millor la ruta)</option>
+              <option value="baixa" selected>Baixa (cada ~10 km)</option><option value="mbaixa">Molt baixa (cada ~15 km)</option></select></label>
+          <label>Enllaços a Google Maps
+            <select id="stagesMode"><option value="single" selected>Tota la ruta en un sol enllaç</option>
+              <option value="multi">Diverses etapes (més punts de pas, segueix millor la ruta)</option></select></label>
         </details>
 
         <button type="submit" class="primary" id="go">Proposa 3 rutes</button>
@@ -355,15 +358,15 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data/radars-dgt.js?v=13"></script>
-<script src="js/geo.js?v=13"></script>
-<script src="js/services.js?v=13"></script>
-<script src="js/history.js?v=13"></script>
-<script src="js/extras.js?v=13"></script>
-<script src="js/generator.js?v=13"></script>
-<script src="js/stages.js?v=13"></script>
-<script src="js/store.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
-<script src="js/spots.js?v=13"></script>
+<script src="data/radars-dgt.js?v=14"></script>
+<script src="js/geo.js?v=14"></script>
+<script src="js/services.js?v=14"></script>
+<script src="js/history.js?v=14"></script>
+<script src="js/extras.js?v=14"></script>
+<script src="js/generator.js?v=14"></script>
+<script src="js/stages.js?v=14"></script>
+<script src="js/store.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
+<script src="js/spots.js?v=14"></script>
 </body>
 </html>
