@@ -362,13 +362,13 @@
       const corr = +$('#spCorr').value, pts = corridorPts(res.coords, corr);
       const b = L.latLngBounds(res.coords).pad(0);
       const dLat = corr / 111, dLng = corr / (111 * Math.cos(b.getCenter().lat * Math.PI / 180));
-      return { mode, res, filter: `(around:${corr * 1000},${pts.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',')})`,
+      return { mode, res, maxKm: corr, filter: `(around:${corr * 1000},${pts.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',')})`,
         bbox: [b.getSouth() - dLat, b.getWest() - dLng, b.getNorth() + dLat, b.getEast() + dLng], place: 'Ruta' };
     }
     if (!S.near) { if (quiet) return null; const c = map.getCenter(); S.near = { p: [c.lat, c.lng], name: 'Centre del mapa' }; sync(); }
     const c = S.near.p, r = +$('#spRad').value;
     const dLat = r / 111, dLng = r / (111 * Math.cos(c[0] * Math.PI / 180));
-    return { mode, center: c, filter: `(around:${r * 1000},${c[0].toFixed(5)},${c[1].toFixed(5)})`,
+    return { mode, center: c, maxKm: r, filter: `(around:${r * 1000},${c[0].toFixed(5)},${c[1].toFixed(5)})`,
       bbox: [c[0] - dLat, c[1] - dLng, c[0] + dLat, c[1] + dLng], place: S.near.name, real: !/^(Centre del mapa|Ubicació actual)$/.test(S.near.name) };
   }
 
@@ -378,10 +378,19 @@
     if (S.busy) { queued.push(...cats); return; }
     const ar = S.area, err = $('#spErr'); err.hidden = true;
     S.busy = true; $('#spGo').disabled = true; $('#spStatus').hidden = false;
-    $('#spStatusTxt').textContent = `Cercant ${cats.map(c => c.label.toLowerCase()).join(', ')} a OpenStreetMap… (pot trigar fins a un minut)`;
+    $('#spStatusTxt').textContent = `Cercant ${cats.map(c => c.label.toLowerCase()).join(', ')}…`;
     try {
-      const [d] = await Promise.all([RC.overpass(buildQuery(ar.filter, cats), null, true), loadOH()]);
+      // Primer, les dades preparades (ràpides i sense dependre de servidors saturats); si no n'hi ha, Overpass.
+      const ohP = loadOH();
+      let d = RC.osmData ? await RC.osmData.inBoxes('spots', [ar.bbox]) : null;
+      const local = !!d;
+      if (!d) {
+        $('#spStatusTxt').textContent = `Cercant ${cats.map(c => c.label.toLowerCase()).join(', ')} a OpenStreetMap… (pot trigar fins a un minut)`;
+        d = await RC.overpass(buildQuery(ar.filter, cats), null, true);
+      }
+      await ohP;
       if (!d) throw new Error("Els servidors d'OpenStreetMap estan saturats. Torna-ho a provar d'aquí a una estona o redueix la distància.");
+      S.dataTxt = local ? `Dades d'OpenStreetMap del ${RC.osmData.builtTxt(d.built)}.` : "Dades d'OpenStreetMap en directe.";
       const want = new Set(cats.map(c => c.k));
       const list = merge ? S.list.filter(x => !want.has(x.cat)) : [];
       const seen = new Set(list.map(x => x.id));
@@ -394,7 +403,15 @@
         const s = { id: k, osm: [el.type, el.id], cat, p, tags: t, name: nameOf(t, cat), isRoute: el.type === 'relation' && !!t.route };
         if (res) { const i = RC.nearestIndex(res.coords, p); s.kmAt = cu[i]; s.off = RC.dist(res.coords[i], p); }
         else s.off = RC.dist(ar.center, p);
+        if (local && s.off > ar.maxKm) continue;
         list.push(s);
+      }
+      // Amb dades preparades no hi ha el límit d'Overpass: deixem com a màxim 300 llocs de cada tipus, els més propers.
+      if (local) {
+        const byCat = {};
+        list.filter(x => want.has(x.cat)).sort((a, b) => a.off - b.off).forEach(x => { (byCat[x.cat] = byCat[x.cat] || []).push(x); });
+        const keep = new Set(Object.values(byCat).flatMap(a => a.slice(0, 300)));
+        for (let i = list.length - 1; i >= 0; i--) if (want.has(list[i].cat) && !keep.has(list[i])) list.splice(i, 1);
       }
       S.list = list; S.mode = ar.mode;
       if (!merge) S.doneCats = new Set();
@@ -460,7 +477,7 @@
     const v = visible();
     ly.clearLayers();
     const inCats = S.list.filter(s => chosen.has(s.cat)).length, hid = inCats - v.length;
-    $('#spSum').textContent = S.area ? `${v.length} ${v.length === 1 ? 'lloc' : 'llocs'}${hid ? ` (${hid} amagats perquè no hi cap el vehicle o són tancats)` : ''}.` : '';
+    $('#spSum').textContent = S.area ? `${v.length} ${v.length === 1 ? 'lloc' : 'llocs'}${hid ? ` (${hid} amagats perquè no hi cap el vehicle o són tancats)` : ''}. ${S.dataTxt || ''}` : '';
     $('#spList').innerHTML = v.map(s => `<li class="${s.status === 'no' ? 'nofit' : ''}">${itemHtml(s, S.list.indexOf(s))}</li>`).join('')
       || (S.area && !S.busy ? '<li class="muted">No hi ha resultats amb aquests filtres. Prova una distància més gran o altres tipus.</li>' : '');
     renderExt(); renderLegend(v);

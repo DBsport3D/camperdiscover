@@ -786,7 +786,7 @@
     return xbox('pob', head, `<details><summary>${d.list.length === 1 ? '1 lloc' : d.list.length + ' llocs'} a menys d'1,5 km de la ruta</summary>
       <ul class="xl">${d.list.map((r, i) => `<li><span>km ${Math.round(r.km)} · ${r.ico} <b>${esc(r.name)}</b>${r.name !== r.lbl ? ' · ' + esc(r.lbl) : ''}</span>
         <button type="button" class="ghost sm" data-poi="${i}">Al mapa</button></li>`).join('')}</ul></details>
-      <p class="muted small">D'OpenStreetMap. Toca un lloc al mapa per veure'n els enllaços o afegir-lo com a punt de pas.</p>`);
+      <p class="muted small">D'OpenStreetMap${d.built ? ' (dades del ' + RC.osmData.builtTxt(d.built) + ')' : ''}. Toca un lloc al mapa per veure'n els enllaços o afegir-lo com a punt de pas.</p>`);
   }
 
   function xKeys(a) {

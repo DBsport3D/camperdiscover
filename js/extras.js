@@ -231,7 +231,10 @@
     if (line.length < 2) return { list: [], towns: [] };
     const around = line.map(s => s.p[0].toFixed(5) + ',' + s.p[1].toFixed(5)).join(',');
     const q = `[out:json][timeout:25];(nwr["amenity"="restaurant"](around:1200,${around}););out center tags 80;`;
-    const d = await RC.overpass(q);
+    // Primer, les dades preparades (rectangle de la finestra de l'hora de dinar); si no n'hi ha, Overpass.
+    const la = line.map(s => s.p[0]), lo = line.map(s => s.p[1]), pd = 1.3 / 111, pk = pd / Math.cos(la[0] * Math.PI / 180);
+    let d = RC.osmData ? await RC.osmData.inBoxes('rest', [[Math.min(...la) - pd, Math.min(...lo) - pk, Math.max(...la) + pd, Math.max(...lo) + pk]]) : null;
+    if (!d) d = await RC.overpass(q);
     if (!d) return { failed: true, list: [], towns: [] };
     const g = gridOf(sm), list = [];
     for (const el of d.elements) {
@@ -284,7 +287,11 @@
       'nwr["historic"~"^(castle|fort|city_gate|monastery|archaeological_site|ruins|monument|tower)$"]["name"]',
       'nwr["waterway"="waterfall"]["name"]', 'nwr["natural"~"^(waterfall|cave_entrance)$"]["name"]'];
     const q = `[out:json][timeout:60];(${bb.flatMap(b => sel.map(x => x + b + ';')).join('')});out center tags;`;
-    const d = await RC.overpass(q, null, true);
+    // Primer, les dades preparades; si no n'hi ha, Overpass en directe.
+    const nb = boxes.map(b => { const k = pad / Math.cos(b.s * Math.PI / 180); return [b.s - pad, b.w - k, b.n + pad, b.e + k]; });
+    let d = RC.osmData ? await RC.osmData.inBoxes('poi', nb) : null;
+    const built = d && d.built;
+    if (!d) d = await RC.overpass(q, null, true);
     if (!d) return { failed: true, list: [] };
     const g = gridOf(sm), list = [], seen = new Set();
     for (const el of d.elements) {
@@ -303,7 +310,7 @@
         web: tg.website || tg['contact:website'] || '', osm: el.type + '/' + el.id, hours: tg.opening_hours || '', fee: tg.fee || '' });
     }
     list.sort((a, b) => a.km - b.km);
-    return { list };
+    return { list, built };
   }
 
   /* ---------- Radars ----------
